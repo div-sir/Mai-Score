@@ -2,7 +2,8 @@
   "source": "https://raw.githubusercontent.com/gekichumai/dxrating/main/packages/dxdata/dxdata.json",
   "region": "intl",
   "version": "CiRCLE PLUS",
-  "updateTime": "2026-10-30T01:00:12.554041416+00:00",
-  "sha256": "52ede90b5f6f3eea91e276d86e6548b3263a5d110641c5ba6c76b43aefb3b8eb",
-  "sheets": 6288
+  "usaAvailabilitySource": "https://raw.githubusercontent.com/zetaraku/arcade-songs-fetch/b3396c0765f1047acd7727e84974cf86b0f18426/data/maimai/usa-hidden-songs.json",
+  "updateTime": "2026-12-04T18:00:20.284887607+00:00",
+  "sha256": "4329b30f6fc75ea0044fcfc687731706ad400e939c8fedfef69ca6fc11f4b84f",
+  "sheets": 6328
 }

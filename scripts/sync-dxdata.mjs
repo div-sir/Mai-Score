@@ -1,14 +1,22 @@
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { gzipSync } from "node:zlib";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { gunzipSync, gzipSync } from "node:zlib";
 
 const SOURCE = "https://raw.githubusercontent.com/gekichumai/dxrating/main/packages/dxdata/dxdata.json";
+const USA_HIDDEN_SOURCE = "https://raw.githubusercontent.com/zetaraku/arcade-songs-fetch/b3396c0765f1047acd7727e84974cf86b0f18426/data/maimai/usa-hidden-songs.json";
 // The International release trails Japan. Update this only after SEGA launches
 // the named version on the International service; individual future-version
 // charts may be flagged intl upstream before that rollout happens.
 const INTERNATIONAL_VERSION = "CiRCLE PLUS";
-const response = await fetch(SOURCE);
+const [response, usaResponse] = await Promise.all([fetch(SOURCE), fetch(USA_HIDDEN_SOURCE)]);
 if (!response.ok) throw new Error(`dxdata download failed: ${response.status}`);
+if (!usaResponse.ok) throw new Error(`USA availability download failed: ${usaResponse.status}`);
+const usaHidden = new Set(await usaResponse.json());
+const previousSheets = JSON.parse(gunzipSync(await readFile("public/data/sheets.json.gz")));
+const previousById = new Map(previousSheets.map(sheet => [sheet.sheetId, sheet]));
+// Confirmed International removals. Regional flags can change in bulk when
+// the source refreshes Japan; keep previously cataloged charts pending review.
+const intlRemoved = new Set(["Burn My Soul"]);
 const sourceText = await response.text();
 const dxdata = JSON.parse(sourceText);
 const difficulties = new Set(["basic", "advanced", "expert", "master", "remaster"]);
@@ -25,6 +33,12 @@ const intlAvailabilityOverrides = new Map([
   ["純情アルメリア\u0000dx", {}],
   ["運命線上のアリア\u0000dx", {}],
   ["Absolute Queen\u0000dx", {}],
+  // Performai International announcements for Nov 27 and Dec 4, 2026.
+  ...[
+    "私たちは、花になる", "色彩過剰のダイアリーミュージック", "イレギュラーマン", "ちっちゃな私",
+    "Here the Our MIRAI!", "2代目閻魔", "シスターに懺悔を", "オトヒメモリー☆ウタゲーション",
+    "歌え踊れや桃源郷！", "OV3RCLOCK"
+  ].map(title => [`${title}\u0000dx`, { version: INTERNATIONAL_VERSION }]),
   // Observed on International DX NET on 2026-10-29. Upstream currently
   // labels this MAGiCAL, so pin it to the active International release until
   // the regional metadata catches up.
@@ -36,6 +50,7 @@ if (internationalVersionOrder === undefined) throw new Error(`Unknown Internatio
 const sheets = [];
 
 for (const song of dxdata.songs) {
+  if (intlRemoved.has(song.title)) continue;
   for (const sheet of song.sheets) {
     const availabilityOverride = intlAvailabilityOverrides.get(`${song.title}\u0000${sheet.type}`);
     const override = sheet.regionOverrides?.intl ?? {};
@@ -45,19 +60,30 @@ for (const song of dxdata.songs) {
       && (versionOrder.get(effectiveVersion) ?? Number.POSITIVE_INFINITY) <= internationalVersionOrder;
     if (!availableInternationally || !difficulties.has(sheet.difficulty) || !["std", "dx"].includes(sheet.type)) continue;
     const songId = String(song.songId);
+    const sheetId = [songId, sheet.type, sheet.difficulty].join("__dxrt__");
+    const previous = previousById.get(sheetId);
+    previousById.delete(sheetId);
     sheets.push({
-      sheetId: [songId, sheet.type, sheet.difficulty].join("__dxrt__"),
+      sheetId,
       songId,
       title: song.title,
       type: sheet.type,
       difficulty: sheet.difficulty,
-      level: override.level ?? sheet.level,
-      internalLevelValue: override.internalLevelValue
+      level: override.level ?? previous?.level ?? sheet.level,
+      internalLevelValue: override.levelValue ?? override.internalLevelValue
         ?? sheet.multiverInternalLevelValue?.[INTERNATIONAL_VERSION]
+        ?? previous?.internalLevelValue
         ?? sheet.internalLevelValue,
       version: effectiveVersion,
-      imageName: song.imageName
+      imageName: song.imageName,
+      ...(usaHidden.has(song.title) || (sheet.regions?.intl && sheet.regions?.usa === false)
+        ? { usaUnavailable: true } : {})
     });
+  }
+}
+for (const sheet of previousById.values()) {
+  if (!intlRemoved.has(sheet.title)) {
+    sheets.push(usaHidden.has(sheet.title) ? { ...sheet, usaUnavailable: true } : sheet);
   }
 }
 
@@ -74,6 +100,7 @@ await writeFile("src/data/source.json", `${JSON.stringify({
   source: SOURCE,
   region: "intl",
   version: INTERNATIONAL_VERSION,
+  usaAvailabilitySource: USA_HIDDEN_SOURCE,
   updateTime: dxdata.updateTime,
   sha256: createHash("sha256").update(sourceText).digest("hex"),
   sheets: sheets.length

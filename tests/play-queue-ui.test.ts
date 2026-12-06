@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import PlayQueuePanel from "../studio/app/play-queue";
 import CatalogPanel from "../studio/app/catalog";
 import ChartDetail from "../studio/app/chart-detail";
+import RecordsDashboard from "../studio/app/records";
 import { emptyQueue, parseQueue, QUEUE_KEY } from "../studio/lib/play-queue";
 import type { StudioData } from "../studio/lib/types";
 
@@ -25,6 +26,44 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root.unmount()); dom.window.close(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 async function render() { await act(async () => root.render(React.createElement(PlayQueuePanel, { records: [record], language: "en" }))); }
+
+it("switches Records plate progress to the USA catalog", async () => {
+  const sheet = {
+    sheetId: "available", songId: "1", title: record.title, type: "dx", difficulty: "master",
+    level: "14", version: "PRiSM", internalLevelValue: 14
+  };
+  const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+    schema: "mai-score/catalog/v1", region: "intl",
+    source: { sheets: 2, usaAvailabilitySource: "fixture" },
+    sheets: [sheet, { ...sheet, sheetId: "hidden", songId: "2", title: "Hidden", usaUnavailable: true }]
+  }) });
+  vi.stubGlobal("fetch", fetcher);
+  const data: StudioData = {
+    schema: "mai-score/v1", exportedAt: "2026-12-04T00:00:00Z",
+    player: { name: "Test", title: "", rating: 0 }, records: [],
+    fullRecords: [{ ...record, chartId: "available", version: "PRiSM", achievementRate: 100 }],
+    versionTotals: [{ version: "PRiSM", basic: 0, advanced: 0, expert: 0, master: 2, remaster: 0 }],
+    b15Rating: 0, b35Rating: 0, b50Rating: 0
+  };
+  await act(async () => root.render(React.createElement(RecordsDashboard, {
+    data, history: [], language: "en", assets: { covers: {} }
+  })));
+  expect(host.querySelector(".plate-grid")?.textContent).toContain("1 / 2");
+  for (const label of ["将", "極", "神", "舞舞"]) {
+    expect(host.querySelector(".plate-grid")?.textContent).toContain(label);
+  }
+  const select = [...host.querySelectorAll("select")].find(input => input.querySelector('option[value="usa"]'))!;
+  await act(async () => {
+    select.value = "usa";
+    select.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+  });
+  expect(fetcher).toHaveBeenCalledWith("/data/catalog.json");
+  const results = host.querySelector(".plate-grid")?.textContent;
+  expect(results).toContain("将1 / 1");
+  expect(results).toContain("極0 / 1");
+  expect(results).toContain("神0 / 1");
+  expect(results).toContain("舞舞0 / 1");
+});
 it("loads catalog on demand and requires explicit International comparison", async () => {
   const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ schema: "mai-score/catalog/v1", region: "intl", source: { sheets: 1, updateTime: "2026-08-09" }, sheets: [{ sheetId: "one", songId: "one", title: record.title, type: "dx", difficulty: "master", level: "14", internalLevelValue: 14, version: "A" }] }) });
   vi.stubGlobal("fetch", fetcher);
