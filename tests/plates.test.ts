@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PLATE_DIFFICULTIES, PLATE_RULES, buildPlateProgress } from "../studio/lib/plates";
+import { PLATE_DIFFICULTIES, PLATE_RULES, buildPlateProgress, buildUsaPlateProgress } from "../studio/lib/plates";
+import type { SheetRecord } from "../src/lib/types";
 import type { StudioChartRecord, VersionChartTotals } from "../studio/lib/types";
 
 const chart = (overrides: Partial<StudioChartRecord> = {}): StudioChartRecord => ({
@@ -26,6 +27,37 @@ const find = (progress: ReturnType<typeof buildPlateProgress>, kind: string, ver
   progress.find((entry) => entry.kind === kind && entry.version === version);
 
 describe("plate rules", () => {
+  it("excludes USA-unavailable charts from both counts and keeps unplayed charts in the total", () => {
+    const sheet: SheetRecord = {
+      sheetId: "played", songId: "1", title: "Aurora Signal", type: "dx", difficulty: "master",
+      level: "13+", internalLevelValue: 13.7, version: "PRiSM", imageName: ""
+    };
+    const catalog = [
+      sheet,
+      { ...sheet, sheetId: "hidden", songId: "2", usaUnavailable: true },
+      { ...sheet, sheetId: "unplayed", difficulty: "basic" as const }
+    ];
+    const scores = [
+      chart({ chartId: "played", achievementRate: 100, comboFlag: "fc", syncFlag: "fdx" }),
+      chart({ chartId: "hidden", achievementRate: 100, comboFlag: "ap", syncFlag: "fdx+" })
+    ];
+    expect(buildUsaPlateProgress(catalog, scores)).toEqual([
+      { kind: "shou", version: "PRiSM", completed: 1, total: 2 },
+      { kind: "kiwami", version: "PRiSM", completed: 1, total: 2 },
+      { kind: "kami", version: "PRiSM", completed: 0, total: 2 },
+      { kind: "maimai", version: "PRiSM", completed: 1, total: 2 }
+    ]);
+    expect(buildUsaPlateProgress(catalog, scores, ["master"]).map(entry => entry.total)).toEqual([1, 1, 1, 1]);
+    const classic = [
+      { ...sheet, version: "maimai" },
+      { ...sheet, sheetId: "plus", version: "maimai PLUS" }
+    ];
+    expect(buildUsaPlateProgress(classic, scores)).toEqual([
+      { kind: "kiwami", version: "真", completed: 1, total: 2 },
+      { kind: "kami", version: "真", completed: 0, total: 2 },
+      { kind: "maimai", version: "真", completed: 1, total: 2 }
+    ]);
+  });
   it("counts BASIC through MASTER and leaves Re:MASTER out of the denominator", () => {
     // The community sources this table came from agree the four skill plates
     // span BASIC–MASTER. If that is ever corrected, this is the assertion that

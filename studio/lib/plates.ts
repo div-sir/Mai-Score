@@ -1,4 +1,6 @@
 import type { PlateProgress, StudioChartRecord, VersionChartTotals } from "./types";
+import type { SheetRecord } from "../../src/lib/types";
+import { joinCatalogRecords } from "./catalog-records";
 
 /**
  * Which difficulties a version plate counts, and what each chart must reach.
@@ -81,9 +83,10 @@ function denominator(totals: VersionChartTotals, difficulties: readonly PlateDif
 export function buildPlateProgress(
   fullRecords: readonly StudioChartRecord[] | undefined,
   versionTotals: readonly VersionChartTotals[] | undefined,
-  difficulties: readonly PlateDifficulty[] = PLATE_DIFFICULTIES
+  difficulties: readonly PlateDifficulty[] = PLATE_DIFFICULTIES,
+  { includeUnplayedVersions = false }: { includeUnplayedVersions?: boolean } = {}
 ): PlateProgress[] {
-  if (!fullRecords?.length || !versionTotals?.length) return [];
+  if (!fullRecords || !versionTotals?.length) return [];
 
   const played = new Map<string, StudioChartRecord[]>();
   for (const record of fullRecords) {
@@ -127,7 +130,7 @@ export function buildPlateProgress(
 
   const progress: PlateProgress[] = [];
   for (const scope of scopes) {
-    if (!scope.records.length) continue;
+    if (!scope.records.length && !includeUnplayedVersions) continue;
     for (const rule of PLATE_RULES) {
       if (scope.excludedKinds?.has(rule.kind)) continue;
       const includedDifficulties = rule.difficulties.filter(difficulty => difficulties.includes(difficulty));
@@ -142,6 +145,27 @@ export function buildPlateProgress(
     }
   }
   return progress;
+}
+
+/** Use one catalog for eligibility and denominators, including unplayed charts. */
+export function buildUsaPlateProgress(
+  catalog: readonly SheetRecord[],
+  records: readonly StudioChartRecord[],
+  difficulties?: readonly PlateDifficulty[]
+): PlateProgress[] {
+  const totals = new Map<string, VersionChartTotals>();
+  const played: StudioChartRecord[] = [];
+  for (const { sheet, score } of joinCatalogRecords(catalog, records)) {
+    if (sheet.usaUnavailable) continue;
+    let version = totals.get(sheet.version);
+    if (!version) {
+      version = { version: sheet.version, basic: 0, advanced: 0, expert: 0, master: 0, remaster: 0 };
+      totals.set(sheet.version, version);
+    }
+    version[sheet.difficulty]++;
+    if (score) played.push({ ...score, version: sheet.version });
+  }
+  return buildPlateProgress(played, [...totals.values()], difficulties, { includeUnplayedVersions: true });
 }
 
 export interface VersionPlateGroup {

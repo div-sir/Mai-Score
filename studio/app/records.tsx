@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { achievementRank } from "../lib/achievement-rank";
 import { buildLevelCompletion } from "../lib/insights";
 import { studioCopy } from "../lib/i18n";
-import { buildPlateProgress, groupPlatesByVersion } from "../lib/plates";
+import { buildPlateProgress, buildUsaPlateProgress, groupPlatesByVersion } from "../lib/plates";
+import type { SheetRecord } from "../../src/lib/types";
 import type { LanguageId, StudioAssets, StudioChartRecord, StudioData } from "../lib/types";
 import SongCover from "./song-cover";
 import RecordDetailDialog from "./record-detail-dialog";
@@ -34,6 +35,33 @@ export default function RecordsDashboard({ data, assets, language, history }: Re
   const [constant, setConstant] = useState("all");
   const [plateSort, setPlateSort] = useState<"remaining" | "version">("remaining");
   const [plateMasterOnly, setPlateMasterOnly] = useState(false);
+  const [plateRegion, setPlateRegion] = useState<"intl" | "usa">("intl");
+  const [usaCatalog, setUsaCatalog] = useState<SheetRecord[]>();
+  const [usaCatalogState, setUsaCatalogState] = useState<"idle" | "loading" | "error">("idle");
+  const regionCopy = {
+    "zh-Hant": ["牌子曲庫", "國際版", "美國版（排除下架曲）", "依曲庫估算，排除美國機台無法選擇的譜面。", "正在載入美國曲庫…", "美國曲庫載入失敗。", "重試"],
+    ja: ["プレート対象曲", "国際版", "米国版（配信対象曲のみ）", "米国で選べない譜面を除いたカタログに基づく推計です。", "米国版カタログを読み込み中…", "米国版カタログを読み込めません。", "再試行"],
+    en: ["Plate catalog", "International", "USA (playable charts)", "Estimated from the catalog, excluding charts unavailable on US cabinets.", "Loading US catalog…", "Could not load the US catalog.", "Retry"]
+  }[language];
+
+  async function loadUsaCatalog() {
+    if (usaCatalog || usaCatalogState === "loading") return;
+    setUsaCatalogState("loading");
+    try {
+      const response = await fetch("/data/catalog.json");
+      if (!response.ok) throw new Error("Catalog unavailable");
+      const value = await response.json();
+      if (value.schema !== "mai-score/catalog/v1" || value.region !== "intl"
+          || !value.source?.usaAvailabilitySource || !Array.isArray(value.sheets)
+          || !value.sheets.length || value.sheets.length !== value.source.sheets) {
+        throw new Error("US availability unavailable");
+      }
+      setUsaCatalog(value.sheets);
+      setUsaCatalogState("idle");
+    } catch {
+      setUsaCatalogState("error");
+    }
+  }
   const versions = useMemo(() => [...new Set((data?.fullRecords ?? []).flatMap(r => r.version ? [r.version] : []))].sort(), [data]);
   const constants = useMemo(() => [...new Set((data?.fullRecords ?? []).flatMap(record =>
     Number.isFinite(record.internalLevelValue) ? [Number(record.internalLevelValue)] : []
@@ -64,7 +92,7 @@ export default function RecordsDashboard({ data, assets, language, history }: Re
     allPerfect: summary.allPerfect + (record.comboFlag === "ap" || record.comboFlag === "ap+" ? 1 : 0),
     fullSync: summary.fullSync + (record.syncFlag ? 1 : 0)
   }), { total: 0, sss: 0, sssPlus: 0, fullCombo: 0, allPerfect: 0, fullSync: 0 }), [visibleRecords]);
-  const canFilterPlate = Boolean(data?.versionTotals?.length);
+  const canFilterPlate = plateRegion === "usa" ? Boolean(usaCatalog) : Boolean(data?.versionTotals?.length);
   const effectivePlateMasterOnly = plateMasterOnly && canFilterPlate;
   const plateGroups = useMemo(() => {
     const recalculated = buildPlateProgress(
@@ -73,12 +101,16 @@ export default function RecordsDashboard({ data, assets, language, history }: Re
       effectivePlateMasterOnly ? ["master"] : undefined
     );
     const canRecalculate = Boolean(data?.fullRecords?.length && data?.versionTotals?.length);
-    const progress = canRecalculate ? recalculated : data?.plateProgress ?? [];
+    const progress = plateRegion === "usa"
+      ? (usaCatalog && data?.fullRecords
+        ? buildUsaPlateProgress(usaCatalog, data.fullRecords, effectivePlateMasterOnly ? ["master"] : undefined)
+        : [])
+      : canRecalculate ? recalculated : data?.plateProgress ?? [];
     const groups = groupPlatesByVersion(progress);
     return [...groups].sort((a, b) => plateSort === "remaining"
       ? (a.nearest - b.nearest) || a.version.localeCompare(b.version)
       : a.version.localeCompare(b.version));
-  }, [data?.fullRecords, data?.plateProgress, data?.versionTotals, effectivePlateMasterOnly, plateSort]);
+  }, [data?.fullRecords, data?.plateProgress, data?.versionTotals, effectivePlateMasterOnly, plateRegion, plateSort, usaCatalog]);
   const plateLabel = { kiwami: "極", shou: language === "zh-Hant" ? "將" : "将", kami: "神", maimai: "舞舞" } as const;
   const hasDifficultyFilter = difficultyMin !== 0 || difficultyMax !== DIFFICULTIES.length - 1;
   const masterOnly = difficultyMin === 3 && difficultyMax === 3;
@@ -158,8 +190,16 @@ export default function RecordsDashboard({ data, assets, language, history }: Re
 
       <details className="records-detail-panel">
         <summary>{copy.plateProgress}</summary>
+        <div className="plate-controls">
+          <label className="plate-sort">{regionCopy[0]} <select value={plateRegion} onChange={(event) => {
+            const next = event.target.value === "usa" ? "usa" : "intl";
+            setPlateRegion(next);
+            if (next === "usa") void loadUsaCatalog();
+          }}><option value="intl">{regionCopy[1]}</option><option value="usa">{regionCopy[2]}</option></select></label>
+        </div>
         <div className="plate-controls"><label className="plate-sort">{sortLabel}<select value={plateSort} onChange={(event) => setPlateSort(event.target.value as "remaining" | "version")}><option value="remaining">{language === "zh-Hant" ? "最接近完成" : language === "ja" ? "残りが少ない順" : "Fewest remaining"}</option><option value="version">{language === "zh-Hant" ? "版本" : language === "ja" ? "バージョン" : "Version"}</option></select></label><label className="plate-master-only"><input type="checkbox" checked={effectivePlateMasterOnly} disabled={!canFilterPlate} onChange={event => setPlateMasterOnly(event.target.checked)} /><span>{text.masterOnly}</span></label></div>
         {effectivePlateMasterOnly ? <p className="plate-filter-note">{text.masterPlateNote}</p> : null}
+        {plateRegion === "usa" && <p className="plate-filter-note">{regionCopy[3]}</p>}
         {plateGroups.length ? <div className="plate-grid">{plateGroups.map((group) => (
           <section key={group.version || "all"}>
             <h3>
@@ -171,7 +211,10 @@ export default function RecordsDashboard({ data, assets, language, history }: Re
               return <div key={plate.kind} className={plate.completed >= plate.total ? "plate-done" : undefined}><span>{plateLabel[plate.kind]}</span><strong>{plate.completed} / {plate.total}</strong><i><b style={{ width: `${percent}%` }} /></i></div>;
             })}</div>
           </section>
-        ))}</div> : <p className="panel-empty">{copy.plateRequiresFull}</p>}
+        ))}</div> : plateRegion === "intl" ? <p className="panel-empty">{copy.plateRequiresFull}</p> :
+          <p className="panel-empty" role="status">{usaCatalogState === "error"
+            ? <>{regionCopy[5]} <button type="button" className="panel-secondary-button" onClick={() => void loadUsaCatalog()}>{regionCopy[6]}</button></>
+            : usaCatalog ? copy.plateRequiresFull : regionCopy[4]}</p>}
       </details>
       {data.fullRecords.some(record => record.warning) && <details className="records-detail-panel unmatched-panel"><summary>{text.unmatched} ({data.fullRecords.filter(record => record.warning).length})</summary><ul>{data.fullRecords.filter(record => record.warning).map(record => <li key={`${record.title}-${record.type}-${record.difficulty}`}>{record.title || "—"} · {record.type.toUpperCase()} · {record.difficulty.toUpperCase()}</li>)}</ul></details>}
     </section>

@@ -21,6 +21,7 @@ export interface SheetRecord {
   internalLevelValue: number;
   version: string;
   imageName: string;
+  usaUnavailable?: boolean;
 }
 
 export interface ParsedChartScore {
