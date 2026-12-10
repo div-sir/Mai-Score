@@ -1,6 +1,6 @@
 import type { CatalogRecord } from "./catalog-records";
 
-export type CompletionGoal = "sss" | "sssPlus" | "fc" | "ap";
+export type CompletionGoal = "sss" | "sssPlus" | "fc" | "ap" | "fdx";
 export interface CompletionGap {
   chart: CatalogRecord;
   reason: "below-target" | "unobserved" | "ambiguous";
@@ -26,6 +26,7 @@ export function catalogCompletion(eligible: readonly CatalogRecord[], goal: Comp
     const achieved = goal === "sss" ? score.achievementRate >= 100
       : goal === "sssPlus" ? score.achievementRate >= 100.5
       : goal === "fc" ? ["fc", "fc+", "ap", "ap+"].includes(score.comboFlag ?? "")
+      : goal === "fdx" ? ["fdx", "fdx+", "fsd", "fsd+"].includes(score.syncFlag ?? "")
       : ["ap", "ap+"].includes(score.comboFlag ?? "");
     if (achieved) completed++;
     else gaps.push({ chart, reason: "below-target" });
