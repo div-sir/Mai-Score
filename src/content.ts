@@ -20,6 +20,7 @@ import {
   type SessionStatusResponse
 } from "./lib/connections";
 import { calculateB50Breakdown } from "./lib/rating";
+import { readDxNetEarnedTitles } from "../studio/lib/earned-titles";
 import { DEFAULT_LANGUAGE, LANGUAGE_STORAGE_KEY, popupText, type PopupLanguage } from "./lib/i18n";
 import { CHART_DATA_SOURCE } from "./lib/chart-data";
 import type { MaimaiImportRequest } from "./lib/maimai-import";
@@ -182,7 +183,7 @@ async function collect(connection: ConnectionDescriptor, includeFullRecords: boo
   if (includeFullRecords && connection.id !== "dxnet-intl") {
     throw new Error(text("fullRecordsIntlOnly"));
   }
-  const total = 4 + (includeFullRecords ? FULL_RECORD_DIFFICULTIES.length : 0);
+  const total = 5 + (includeFullRecords ? FULL_RECORD_DIFFICULTIES.length : 0);
   const tracked = (promise: Promise<Document>) => promise.then((doc) => {
     fetched += 1;
     reportProgress(createFetchProgress(fetched, total));
@@ -234,6 +235,11 @@ async function collect(connection: ConnectionDescriptor, includeFullRecords: boo
   const parsedRecentPlays = recentPage ? parseRecentPlaysPage(recentPage) : [];
   const frame = await decoration("/collection/frame/", text("labelFrame"));
   player.frameUrl = (frame && parseCurrentFrame(frame, `${ROOT}/collection/frame/`)) ?? player.frameUrl;
+  const titleLink = [...(frame ?? home).querySelectorAll("a[href]"), ...home.querySelectorAll("a[href]")].find(link =>
+    /\/collection\/(trophy|title)\/?(?:[?#]|$)/.test(link.getAttribute("href") ?? ""));
+  const titlePath = titleLink?.getAttribute("href")?.match(/\/collection\/(trophy|title)\/?(?:[?#]|$)/)?.[1] ?? "trophy";
+  const titlePage = await decoration(`/collection/${titlePath}/`, text("labelTitles"));
+  const earnedTitles = titlePage && readDxNetEarnedTitles(titlePage);
 
   reportProgress(createMatchingProgress());
   const b50Count = parsedB15.length + parsedB35.length;
@@ -282,6 +288,7 @@ async function collect(connection: ConnectionDescriptor, includeFullRecords: boo
     ...(versionTotals ? { versionTotals } : {}),
     ...(candidateRecords.length ? { candidateRecords } : {}),
     ...(recentPage ? { recentPlays } : {}),
+    ...(earnedTitles ? { earnedTitles } : {}),
     b15Rating,
     b35Rating,
     b50Rating,

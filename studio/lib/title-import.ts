@@ -1,5 +1,6 @@
 import { parseCsv } from "./sdvx-helper";
 import { titleTextKey } from "./title-checklist";
+import { readTitleCards } from "./earned-titles";
 
 export const MAX_TITLE_IMPORT_BYTES = 2_000_000;
 
@@ -50,9 +51,7 @@ export function parseTitleImport(filename: string, content: string): string[] {
       // Template content is inert and is never attached to the page.
       const template = document.createElement("template");
       template.innerHTML = text;
-      titles = [...template.content.querySelectorAll(".trophy_block .trophy_inner_block")]
-        .filter(node => !node.closest("[hidden], .locked, [data-owned='false']"))
-        .map(node => node.textContent ?? "");
+      titles = readTitleCards(template.content) ?? [];
       break;
     }
     case "txt":

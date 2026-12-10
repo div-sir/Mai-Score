@@ -32,6 +32,7 @@ export interface HistoryEntry {
   candidateRecords?: StudioRecord[];
   /** Optional rolling play log captured with this snapshot. */
   recentPlays?: StudioRecentPlay[];
+  earnedTitles?: string[];
   /** Best-per-chart observations at collection time, not individual plays. */
   fullRecords?: StudioChartRecord[];
   versionTotals?: VersionChartTotals[];
@@ -89,6 +90,7 @@ export function toHistoryEntry(
       importedAt: savedAt
     },
     records: data.records.map((record) => ({ ...record })),
+    ...(data.earnedTitles ? { earnedTitles: [...data.earnedTitles] } : {}),
     ...(data.fullRecords ? { fullRecords: data.fullRecords.map(record => ({ ...record })) } : {}),
     ...(data.versionTotals ? { versionTotals: data.versionTotals.map(total => ({ ...total })) } : {}),
     ...(data.candidateRecords?.length
@@ -128,6 +130,7 @@ export function fromHistoryEntry(entry: HistoryEntry): StudioData {
     records: entry.records.map((record) => ({ ...record })),
     candidateRecords: entry.candidateRecords?.map((record) => ({ ...record })),
     recentPlays: entry.recentPlays?.map((play) => ({ ...play })),
+    earnedTitles: entry.earnedTitles && [...entry.earnedTitles],
     fullRecords: entry.fullRecords?.map(record => ({ ...record })),
     versionTotals: entry.versionTotals?.map(total => ({ ...total })),
     b15Rating,

@@ -522,14 +522,15 @@ function showCollectionStatus(connectionLabel: string) {
   if (!result) return;
   const gap = result.b50Rating - result.player.rating;
   const unmatchedFullRecords = result.fullRecordsUnmatched ?? 0;
-  setStatus(
-    gap !== 0
+  const scoreStatus = gap !== 0
       ? t("ratingGap", `${gap > 0 ? "+" : ""}${gap}`, result.warnings.length)
       : result.warnings.length
         ? t("unmatched", connectionLabel, result.warnings.length)
         : result.fullRecords
           ? t("collectedFull", result.fullRecords.length, unmatchedFullRecords)
-          : t("collected"),
+          : t("collected");
+  setStatus(
+    `${scoreStatus} ${result.earnedTitles ? t("collectedTitles", result.earnedTitles.length) : t("titlesUnavailable")}`,
     gap === 0 && !result.warnings.length && !unmatchedFullRecords ? "ok" : unmatchedFullRecords ? "warning" : ""
   );
 }

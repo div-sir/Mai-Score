@@ -117,6 +117,7 @@ export interface CollectionResult {
   candidateRecords?: ResolvedScore[];
   /** Optional rolling recent-play list. Repeated charts remain repeated. */
   recentPlays?: ResolvedRecentPlay[];
+  earnedTitles?: string[];
   b15Rating: number;
   b35Rating: number;
   b50Rating: number;

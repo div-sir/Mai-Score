@@ -56,12 +56,28 @@ it('retries profile network failure, completes all difficulties despite decorati
   expect(result.data.player.plateUrl).toBeUndefined();
   expect(result.data.records[0]).toMatchObject({comboFlag:'ap+',syncFlag:'fdx+'});
   expect(result.data.recentPlays).toEqual([expect.objectContaining({title:'New 0',playedAt:'2026-09-18T20:30',newAchievement:true})]);
-  expect(messages.filter(m=>m.stage==='fetch').map(m=>m.done)).toEqual([1,2,3,4,5,6,7,8,9]);
+  expect(messages.filter(m=>m.stage==='fetch').map(m=>m.done)).toEqual([1,2,3,4,5,6,7,8,9,10]);
   expect(fetcher.mock.calls.filter(([url])=>String(url).includes('/record/'))).toHaveLength(6);
   const paths=fetcher.mock.calls.map(([url])=>new URL(String(url)).pathname);
-  expect(paths.at(-1)).toBe('/maimai-mobile/collection/frame/');
+  expect(paths.at(-1)).toBe('/maimai-mobile/collection/trophy/');
+  expect(result.data.earnedTitles).toBeUndefined();
   expect(paths).not.toContain('/maimai-mobile/collection/plate/');
   expect(fetcher.mock.calls.every(call=>(call as unknown[])[1] && ((call as unknown[])[1] as RequestInit).cache==='no-store')).toBe(true);
+});
+
+it('reads selectable titles from DX NET and ignores locked entries', async()=>{
+  const fetcher=vi.fn(async(url:string)=>{
+    if(url.endsWith('/home/')) return new Response(profile + '<a href="/maimai-mobile/collection/title/">Titles</a>');
+    if(url.includes('ratingTargetMusic')) return new Response(b50);
+    if(url.endsWith('/collection/title/')) return new Response(`<main class="main_wrapper">
+      <form action="/maimai-mobile/collection/title/set/"><div class="trophy_block"><div class="trophy_inner_block">You are KING</div></div><button>Set</button></form>
+      <form action="/maimai-mobile/collection/title/set/"><div class="trophy_block"><div class="trophy_inner_block">Locked</div></div><button disabled>Set</button></form>
+    </main>`);
+    if(url.includes('/collection/') || url.endsWith('/record/')) return new Response('', {status:404});
+    return new Response('<div class="main_wrapper"><div class="w_450"><div class="music_name_block">Test</div><div class="music_lv_block">13</div><div class="music_score_block">100%</div></div></div>');
+  });
+  const {run}=await setup(fetcher);
+  expect(await run()).toMatchObject({ok:true,data:{earnedTitles:["You are KING"]}});
 });
 
 it('stops on a required HTTP error without pretending previous B50 data was refreshed', async()=>{
