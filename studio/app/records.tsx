@@ -14,6 +14,8 @@ import CatalogPanel from "./catalog";
 import type { HistoryEntry } from "../lib/history";
 import { searchRecords } from "../lib/record-search";
 import DxScoreInsightsPanel from "./dx-score-insights";
+import TitleChecklist from "./title-checklist";
+import CompletionMatrix from "./completion-matrix";
 
 interface RecordsDashboardProps {
   data: StudioData | null;
@@ -135,6 +137,7 @@ export default function RecordsDashboard({ data, assets, language, history }: Re
         <span>▦</span>
         <h1>{copy.recordsHeading}</h1>
         <p>{copy.recordsEmpty}</p>
+        {data && <TitleChecklist data={data} language={language} />}
         <CatalogPanel records={data?.records ?? []} language={language} data={data} />
       </section>
     );
@@ -149,6 +152,8 @@ export default function RecordsDashboard({ data, assets, language, history }: Re
 
       <PlayQueuePanel records={data.fullRecords} language={language} />
       <CatalogPanel records={data.fullRecords} language={language} data={data} />
+      <CompletionMatrix records={data.fullRecords} language={language} />
+      <TitleChecklist data={data} language={language} />
       <DxScoreInsightsPanel data={data} language={language} />
       <article className="insight-panel full-records-panel">
         <header className="records-panel-heading">

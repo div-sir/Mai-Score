@@ -6,6 +6,8 @@ import PlayQueuePanel from "../studio/app/play-queue";
 import CatalogPanel from "../studio/app/catalog";
 import ChartDetail from "../studio/app/chart-detail";
 import RecordsDashboard from "../studio/app/records";
+import TitleChecklist from "../studio/app/title-checklist";
+import CompletionMatrix from "../studio/app/completion-matrix";
 import { emptyQueue, parseQueue, QUEUE_KEY } from "../studio/lib/play-queue";
 import type { StudioData } from "../studio/lib/types";
 
@@ -26,6 +28,49 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root.unmount()); dom.window.close(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 async function render() { await act(async () => root.render(React.createElement(PlayQueuePanel, { records: [record], language: "en" }))); }
+
+it("opens matrix cell details and recomputes completion when US exclusions are enabled", async () => {
+  const sheet = { sheetId: "played", title: record.title, type: "dx", difficulty: "master", level: "14", version: "CiRCLE" };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+    schema: "mai-score/catalog/v1", region: "intl",
+    source: { sheets: 2, usaAvailabilitySource: "fixture" },
+    sheets: [sheet, { ...sheet, sheetId: "hidden", title: "Hidden song", usaUnavailable: true }]
+  }) }));
+  await act(async () => root.render(React.createElement(CompletionMatrix, {
+    records: [{ ...record, chartId: "played", comboFlag: "ap" }], language: "en"
+  })));
+  await act(async () => host.querySelector<HTMLButtonElement>(".panel-primary-button")!.click());
+  const tbody = host.querySelector("tbody")!;
+  const dialog = host.querySelector("dialog")!;
+  Object.defineProperty(dialog, "showModal", { value: () => dialog.setAttribute("open", "") });
+  expect(tbody.querySelector("button")?.textContent).toBe("1");
+  await act(async () => tbody.querySelector("button")!.click());
+  expect(dialog.open).toBe(true);
+  expect(dialog.textContent).toContain("Hidden song");
+  expect(dialog.textContent).toContain("No matching score");
+  dialog.removeAttribute("open");
+  await act(async () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  expect(tbody.querySelector("button")?.textContent).toBe("✓");
+});
+
+it("restores manual title checks for the same player when reopened", async () => {
+  const data: StudioData = {
+    schema: "mai-score/v1", exportedAt: "2026-12-06T00:00:00Z",
+    player: { name: "Test", title: "", rating: 1000 }, records: [],
+    b15Rating: 0, b35Rating: 0, b50Rating: 0
+  };
+  const mount = () => act(async () => root.render(React.createElement(TitleChecklist, { data, language: "en" })));
+  const checkFor = (name: string) => [...host.querySelectorAll("li label")]
+    .find(label => label.querySelector("strong")?.textContent === name)!
+    .querySelector<HTMLInputElement>("input")!;
+  await mount();
+  expect(checkFor("れーてぃんぐ1000たっせい～！").checked).toBe(true);
+  expect(checkFor("Nice boat.").checked).toBe(false);
+  await act(async () => checkFor("Nice boat.").click());
+  await act(async () => root.render(null));
+  await mount();
+  expect(checkFor("Nice boat.").checked).toBe(true);
+});
 
 it("switches Records plate progress to the USA catalog", async () => {
   const sheet = {
