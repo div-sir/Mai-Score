@@ -4,8 +4,13 @@ All notable changes to Mai-Score are documented here.
 
 ## [Unreleased]
 
+## [0.27.0]
+
 ### Added
 
+- Read earned titles during DX NET collection and show their source in Studio. If the collection page is unavailable, score collection continues.
+- Add a categorized title checklist with local imports and an interactive version-by-level completion matrix.
+- Add USA plate progress for 將, 極, 神, and 舞舞, and refresh the International CiRCLE PLUS catalog to 6,328 charts.
 - Add a local DX Score analysis panel with best-known totals, overall rate, chart coverage, recent personal bests, star distribution, nearest star upgrades, and highest-rate charts.
 - Add best-known maimai DX Score totals to Player Passport game cards, including score rate and recorded-chart coverage without double-counting repeat plays.
 - Add a public International song research center with title, song ID, chart type, difficulty, level, and version filters, plus a browsable chart-constant table and per-song chart details.

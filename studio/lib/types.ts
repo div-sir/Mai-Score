@@ -113,6 +113,8 @@ export interface StudioData {
   candidateRecords?: StudioRecord[];
   /** Rolling DX NET play log. Repeated attempts intentionally remain separate. */
   recentPlays?: StudioRecentPlay[];
+  /** Earned titles observed in the DX NET collection. */
+  earnedTitles?: string[];
   b15Rating: number;
   b35Rating: number;
   b50Rating: number;

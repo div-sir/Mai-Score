@@ -72,6 +72,21 @@ it("restores manual title checks for the same player when reopened", async () =>
   expect(checkFor("Nice boat.").checked).toBe(true);
 });
 
+it("checks DX NET titles even when scores do not prove their unlock conditions", async () => {
+  const data: StudioData = {
+    schema: "mai-score/v1", exportedAt: "2026-12-09T00:00:00Z",
+    player: { name: "Test", title: "", rating: 0 }, records: [],
+    earnedTitles: ["You are KING", "Uncataloged title"],
+    b15Rating: 0, b35Rating: 0, b50Rating: 0
+  };
+  await act(async () => root.render(React.createElement(TitleChecklist, { data, language: "en" })));
+  for (const title of data.earnedTitles!) {
+    const label = [...host.querySelectorAll("li label")].find(item => item.querySelector("strong")?.textContent === title);
+    expect(label?.querySelector("input")?.checked).toBe(true);
+    expect(label?.textContent).toContain("Earned on DX NET");
+  }
+});
+
 it("switches Records plate progress to the USA catalog", async () => {
   const sheet = {
     sheetId: "available", songId: "1", title: record.title, type: "dx", difficulty: "master",

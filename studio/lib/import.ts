@@ -1,4 +1,5 @@
 import { buildPlateProgress } from "./plates";
+import { parseEarnedTitles } from "./earned-titles";
 import type {
   PlateProgress,
   StudioData,
@@ -247,6 +248,7 @@ function parseRhythmRecord(input: Record<string, unknown>): StudioData {
       rating: optionalNumber(player.rating) ?? 0
     },
     records: b50,
+    earnedTitles: parseEarnedTitles(player.earnedTitles),
     fullRecords: [...fullByChart.values()],
     b15Rating: 0,
     b35Rating: 0,
@@ -292,6 +294,7 @@ export function parseMaiScore(input: unknown): StudioData {
         }))
       : undefined,
     recentPlays: parseRecentPlays(value.recentPlays),
+    earnedTitles: parseEarnedTitles(value.earnedTitles),
     fullRecords,
     versionTotals,
     b15Rating: Number(value.b15Rating ?? 0),

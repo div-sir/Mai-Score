@@ -106,6 +106,8 @@ function Checklist({ storageKey, data, language }: { storageKey: string; data: S
   }
 
   const importedKeys = new Set(imported.map(titleTextKey));
+  const officialKeys = new Set(data.earnedTitles?.map(titleTextKey));
+  const official = language === "zh-Hant" ? "DX NET 已取得" : language === "ja" ? "DX NET 獲得済み" : "Earned on DX NET";
   const knownKeys = new Set(titles.map(title => titleTextKey(title.name)));
 
   function toggle(id: string) {
@@ -127,11 +129,12 @@ function Checklist({ storageKey, data, language }: { storageKey: string; data: S
         ? `${condition.songs.join(" + ")} · ${t.sameCredit}`
         : `${condition.song} · DX · ${condition.difficulty === "all" ? t.all : condition.difficulty === "any" ? i.any : condition.difficulty.toUpperCase()} · ${condition.kind.toUpperCase()}`;
     const fromImport = importedKeys.has(titleTextKey(title.name));
-    return { ...title, instruction, fromImport, checked: title.met || fromImport || marked.includes(title.id) };
+    const fromDxNet = officialKeys.has(titleTextKey(title.name));
+    return { ...title, instruction, fromImport, fromDxNet, checked: title.met || fromDxNet || fromImport || marked.includes(title.id) };
   });
   const shown = rows.filter(row => (!pendingOnly || !row.checked)
     && titleTextKey(`${row.name} ${row.instruction}`).includes(titleTextKey(query)));
-  const uncataloged = imported.filter(name => !knownKeys.has(titleTextKey(name)));
+  const uncataloged = mergeTitleNames(data.earnedTitles ?? [], imported).filter(name => !knownKeys.has(titleTextKey(name)));
   const shownUncataloged = pendingOnly ? [] : uncataloged.filter(name => titleTextKey(name).includes(titleTextKey(query)));
   const removeImport = (name: string) => saveImports(imported.filter(value => titleTextKey(value) !== titleTextKey(name)));
 
@@ -139,7 +142,7 @@ function Checklist({ storageKey, data, language }: { storageKey: string; data: S
     <summary>{t.title} <small>{rows.filter(row => row.checked).length + uncataloged.length} / {rows.length + uncataloged.length}</small></summary>
     <div className="title-checklist-body">
       <p>{t.note} <a href="https://manalogues.com/maindex/title" target="_blank" rel="noreferrer">MaiDEX</a>
-        {" · "}<a href="https://maimai.fandom.com/zh/wiki/稱號一覽" target="_blank" rel="noreferrer">稱號一覽</a>
+        {" · "}<a href="https://maimai.fandom.com/zh/wiki/稱號一覽#樂曲關連稱號" target="_blank" rel="noreferrer">樂曲關連稱號</a>
         {" · "}<a href="https://maimai.fandom.com/zh/wiki/各樂曲蒐藏物" target="_blank" rel="noreferrer">各樂曲蒐藏物</a>
         {" · "}<a href="https://maimai.fandom.com/zh/wiki/稱號一覽/非樂曲關連稱號" target="_blank" rel="noreferrer">非樂曲關連稱號</a>
       </p>
@@ -162,21 +165,24 @@ function Checklist({ storageKey, data, language }: { storageKey: string; data: S
           <h3>{t.labels[index]} <small>{entries.filter(row => row.checked).length} / {entries.length}</small></h3>
           <ul>{entries.map(row => <li key={row.id}>
             <label>
-              <input type="checkbox" checked={row.checked} disabled={row.met || (row.fromImport && busy)}
+              <input type="checkbox" checked={row.checked} disabled={row.met || row.fromDxNet || (row.fromImport && busy)}
                 onChange={() => row.fromImport ? removeImport(row.name) : toggle(row.id)} />
               <span><strong>{row.name}</strong><small>{row.instruction}</small></span>
-              {row.checked && <small className="title-checklist-status">{row.earned ? t.equipped : row.fromImport ? i.imported : row.met ? t.met : t.marked}</small>}
+              {row.checked && <small className="title-checklist-status">{row.earned ? t.equipped : row.fromDxNet ? official : row.fromImport ? i.imported : row.met ? t.met : t.marked}</small>}
             </label>
           </li>)}</ul>
         </section>;
       })}
       {shownUncataloged.length > 0 && <section>
         <h3>{i.other} <small>{shownUncataloged.length}</small></h3>
-        <ul>{shownUncataloged.map(name => <li key={titleTextKey(name)}>
-          <label><input type="checkbox" checked disabled={busy} aria-label={`${i.remove}: ${name}`} onChange={() => removeImport(name)} />
-            <strong>{name}</strong><small className="title-checklist-status">{i.imported}</small>
+        <ul>{shownUncataloged.map(name => {
+          const fromDxNet = officialKeys.has(titleTextKey(name));
+          return <li key={titleTextKey(name)}>
+          <label><input type="checkbox" checked disabled={busy || fromDxNet} aria-label={fromDxNet ? name : `${i.remove}: ${name}`} onChange={() => removeImport(name)} />
+            <strong>{name}</strong><small className="title-checklist-status">{fromDxNet ? official : i.imported}</small>
           </label>
-        </li>)}</ul>
+        </li>;
+        })}</ul>
       </section>}
     </div>
   </details>;

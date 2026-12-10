@@ -37,6 +37,11 @@ export const COLLECTIBLE_TITLES: readonly CollectibleTitle[] = [
   songTitle("yuusha-fdx", "君が未来で一人ぼっちにならないように", "勇者", "fdx", "any"),
   songTitle("hibari-fdx", "心ってモノを量って切って 売れば幸せですか？", "ヒバリ", "fdx", "any"),
   songTitle("rei-fdx", "“……そろそろお別れみたい”", "レーイレーイ", "fdx", "master"),
+  songTitle("king-ap", "You are KING", "KING", "ap", "any"),
+  songTitle("akatsuki-ap", "キミの代役は、他の誰にもできはしないから────", "アカツキアライヴァル", "ap", "any"),
+  songTitle("shizuku-ap", "おもしれー女", "壱雫空", "ap", "any"),
+  songTitle("caterpillar-ap", "いもむし先生", "Caterpillar Song", "ap", "any"),
+  songTitle("mope-fdx", "※自主規制", "もぺもぺ", "fdx", "all"),
   { id: "nice-boat", name: "Nice boat.", condition: { kind: "manual", songs: ["もぺもぺ (DX)", "True Love Song"] } }
 ];
 

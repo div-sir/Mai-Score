@@ -21,6 +21,7 @@ export interface RhythmRecordEnvelope {
   player?: {
     displayName?: string;
     title?: string;
+    earnedTitles?: string[];
     rating?: number;
     identifiers?: Record<string, string>;
     assets?: Record<string, string>;
@@ -95,6 +96,7 @@ export function toRhythmRecord(result: CollectionResult): RhythmRecordEnvelope {
     player: {
       displayName: result.player.name,
       title: result.player.title,
+      ...(result.earnedTitles ? { earnedTitles: result.earnedTitles } : {}),
       rating: result.player.rating,
       assets: Object.fromEntries(Object.entries({
         icon: result.player.iconUrl,

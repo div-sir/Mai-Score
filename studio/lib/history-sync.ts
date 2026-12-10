@@ -1,4 +1,5 @@
 import { sortHistory, type HistoryEntry } from "./history";
+import { parseEarnedTitles } from "./earned-titles";
 import {
   normalizeLanguage,
   normalizeStudioOptions,
@@ -43,6 +44,7 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
     && typeof entry.officialRating === "number"
     && typeof entry.b50Rating === "number"
     && Array.isArray(entry.records)
+    && (entry.earnedTitles === undefined || parseEarnedTitles(entry.earnedTitles)?.length === entry.earnedTitles.length)
     && (entry.recentPlays === undefined || (Array.isArray(entry.recentPlays)
       && entry.recentPlays.every((play) => isRecentPlay(play))));
 }
